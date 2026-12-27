@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Environment / Secrets (never commit real secrets)
+.env
+.env.local
+.env.staging
+.env.prod
+.env.production
+*.pem
+*.key
+*.gpg
+
+# Data / Local storage / Logs
+data/
+uploads/
+storage/
+backups/
+*.log
+npm-debug.log*
+*.sqlite
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

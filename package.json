@@ -1,0 +1,28 @@
+{
+  "name": "insurecore-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "InsureCore — Digital Insurance Policy, Underwriting & Claims Management Platform",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace apps/api run dev",
+    "dev:web": "npm --workspace apps/web run dev",
+    "build": "npm --workspace apps/api run build && npm --workspace apps/web run build",
+    "build:api": "npm --workspace apps/api run build",
+    "build:web": "npm --workspace apps/web run build",
+    "test:api": "npm --workspace apps/api test",
+    "test:web": "npm --workspace apps/web test",
+    "test:e2e": "npm --workspace apps/web run test:e2e",
+    "test:python": "python3 -m pytest services/rating-analytics/tests -v",
+    "test": "npm run test:api && npm run test:web",
+    "lint": "npm --workspace apps/api run typecheck && npm --workspace apps/web run typecheck",
+    "migrate": "npm --workspace apps/api run migrate",
+    "seed": "npm --workspace apps/api run seed"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
