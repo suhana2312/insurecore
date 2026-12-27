@@ -4,6 +4,7 @@ import { closeDb, getDb } from './db/index.js';
 import { runMigrations } from './db/migrate.js';
 import { seedDatabase } from './db/seed.js';
 import { logger } from './logger.js';
+import { warmUpRatingService } from './services/ratingClient.js';
 
 async function bootstrap() {
   assertProductionSecrets();
@@ -21,6 +22,8 @@ async function bootstrap() {
       databaseEngine: db.engine,
       docsUrl: `http://localhost:${config.port}/docs`,
     });
+    // Fire-and-forget warm-up ping so FastAPI wakes alongside Express on cloud hosts
+    void warmUpRatingService();
   });
 
   const shutdown = async (signal: string) => {

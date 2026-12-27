@@ -47,7 +47,9 @@ services:
       - key: COOKIE_SAME_SITE
         value: none
       - key: ALLOW_LOCAL_RATING_FALLBACK
-        value: "false"
+        value: "true"
+      - key: RATING_SERVICE_TIMEOUT_MS
+        value: "25000"
       - key: RATING_SERVICE_URL
         value: https://insurecore-rating-k45f.onrender.com
       - key: CORS_ORIGIN

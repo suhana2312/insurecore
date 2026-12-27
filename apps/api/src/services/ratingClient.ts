@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { AppError } from '../errors.js';
 import { logger } from '../logger.js';
 
 export interface QuoteRateInput {
@@ -69,11 +70,12 @@ function roundCents(n: number): number {
 
 async function callFastApi<T>(path: string, body: unknown, requestId?: string): Promise<T> {
   const url = `${config.ratingServiceUrl.replace(/\/$/, '')}${path}`;
+  const timeoutMs = Number(process.env.RATING_SERVICE_TIMEOUT_MS || '25000');
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const headers: Record<string, string> = {
         'content-type': 'application/json',
@@ -96,11 +98,23 @@ async function callFastApi<T>(path: string, body: unknown, requestId?: string): 
       clearTimeout(timer);
       lastError = err;
       if (attempt < 2) {
-        await new Promise((r) => setTimeout(r, 150));
+        await new Promise((r) => setTimeout(r, 500));
       }
     }
   }
   throw lastError instanceof Error ? lastError : new Error('Rating service unreachable');
+}
+
+export async function warmUpRatingService(): Promise<void> {
+  const url = `${config.ratingServiceUrl.replace(/\/$/, '')}/health`;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    await fetch(url, { signal: controller.signal }).catch(() => {});
+    clearTimeout(timer);
+  } catch {
+    // Non-fatal startup warm-up ping
+  }
 }
 
 // Local deterministic fallback used ONLY when ALLOW_LOCAL_RATING_FALLBACK=true (never silently in prod)
@@ -254,7 +268,17 @@ export async function rateQuote(input: QuoteRateInput, requestId?: string): Prom
     const res = await callFastApi<Omit<QuoteRateResult, 'source'>>('/api/v1/rating/quote', input, requestId);
     return { ...res, source: 'fastapi_rating_service' };
   } catch (err) {
-    if (!config.allowLocalRatingFallback) throw err;
+    if (!config.allowLocalRatingFallback) {
+      logger.error('rating_service_unavailable_no_fallback', {
+        requestId,
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      throw new AppError(
+        503,
+        'RATING_SERVICE_UNAVAILABLE',
+        'The rating engine is temporarily waking up or unreachable. Please retry in a few seconds.'
+      );
+    }
     logger.warn('rating_service_fallback_used', {
       requestId,
       reason: err instanceof Error ? err.message : String(err),
@@ -268,7 +292,17 @@ export async function evaluateEligibility(input: EligibilityInput, requestId?: s
     const res = await callFastApi<Omit<EligibilityResult, 'source'>>('/api/v1/eligibility/evaluate', input, requestId);
     return { ...res, source: 'fastapi_rating_service' };
   } catch (err) {
-    if (!config.allowLocalRatingFallback) throw err;
+    if (!config.allowLocalRatingFallback) {
+      logger.error('eligibility_service_unavailable_no_fallback', {
+        requestId,
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      throw new AppError(
+        503,
+        'RATING_SERVICE_UNAVAILABLE',
+        'The eligibility engine is temporarily waking up or unreachable. Please retry in a few seconds.'
+      );
+    }
     logger.warn('eligibility_service_fallback_used', {
       requestId,
       reason: err instanceof Error ? err.message : String(err),
