@@ -72,16 +72,30 @@ For staging/production HTTPS deployment with Caddy, encrypted backups, and resto
 python3 -m pytest -c services/rating-analytics/pytest.ini services/rating-analytics/tests -v
 python3 services/rating-analytics/scripts/benchmark.py
 
-# Express API integration, RBAC, concurrency, webhook & incident tests (Vitest + Supertest + PGlite)
+# Express API integration, RBAC, auth security, concurrency, webhook & incident tests
 npm run test:api
 
-# Next.js React Testing Library tests
+# Next.js React Testing Library tests (StatusBadge & LoginPage UI/security)
 npm run test:web
 
 # Typechecking & production builds
 npm run lint
 npm run build
 ```
+
+## Authentication & Security Setup
+
+- **Login UI**: `/login` (email + password show/hide toggle, **Remember Me** 30-day session, **Forgot Password** link, role-based post-login dashboard routing, **no hardcoded passwords** in client code).
+- **Self-Registration**: `/register` strictly creates `policyholder` accounts; any attempt to supply a `role` field returns `400 ROLE_ESCALATION_BLOCKED`.
+- **Sessions & Cookies**: Short-lived JWT access token (`15m`, held in memory on the frontend) + rotating DB-backed refresh token stored in an **HttpOnly, SameSite=Lax** cookie (`Secure` in staging/production) with **double-submit CSRF header** (`X-CSRF-Token`) validation on cookie-authenticated refresh/logout calls and token-family revocation on reuse.
+- **Brute-Force & Rate Limiting**: Dedicated `express-rate-limit` on `/auth/login`, `/auth/register`, `/auth/forgot-password`, and `/auth/reset-password` (`AUTH_RATE_LIMIT_MAX` / `AUTH_RATE_LIMIT_WINDOW_MS`), plus DB-backed account lockout (`MAX_FAILED_LOGIN_ATTEMPTS=5`, `ACCOUNT_LOCKOUT_MINUTES=15`).
+- **Forgot / Reset Password (Sandbox Email Mock)**:
+  - `/forgot-password` calls `POST /api/v1/auth/forgot-password`, returning a generic anti-enumeration message.
+  - Because no real SMTP credentials are configured, reset emails are logged in the `notifications` table and, **in development only** (`NODE_ENV !== production` and `APP_ENV=development`), a sandbox reset link is shown on the UI for end-to-end testing.
+  - `/reset-password?token=...` validates strong password rules + confirmation, consumes the single-use SHA-256 hashed token, resets lockout counters, and **revokes all existing refresh tokens** for that user.
+- **Role-Based Dashboard Routing & Guards**:
+  - `policyholder` → `/`, `insurance_agent` & `underwriter` → `/quotes`, `claims_officer` → `/claims`, `finance_officer` & `administrator` → `/admin`.
+  - Restricted routes (`/admin`, `/analytics`) enforce `<RoleGuard>` (403 Access Denied UI) **and** backend HTTP `403` RBAC checks.
 
 ## Documentation Index
 

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { RoleGuard } from '@/components/RoleGuard';
 import { apiFetch, formatMoney } from '@/lib/api';
 
 interface AnalyticsData {
@@ -35,6 +36,7 @@ export default function AnalyticsPage() {
       title="Advisory Claims Analytics"
       subtitle="Claim volumes, processing time percentiles, loss ratio, and anomaly indicators from FastAPI."
     >
+      <RoleGuard allowedRoles={['administrator', 'underwriter', 'claims_officer', 'finance_officer']}>
       <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
         <Info className="mt-0.5 h-5 w-5 shrink-0" />
         <div>
@@ -104,6 +106,7 @@ export default function AnalyticsPage() {
           </section>
         </>
       )}
+      </RoleGuard>
     </AppShell>
   );
 }

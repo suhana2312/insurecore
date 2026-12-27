@@ -29,6 +29,7 @@ export function createApp() {
     cors({
       origin: config.corsOrigin.split(',').map((o) => o.trim()),
       credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-Id', 'Idempotency-Key'],
     })
   );
 

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/AppShell';
+import { RoleGuard } from '@/components/RoleGuard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { apiFetch, formatMoney } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -36,6 +37,7 @@ export default function AdminPage() {
       title="Admin Reporting & Immutable Audit Trail"
       subtitle="Append-only audit history, background job DLQ recovery, and financial ledger visibility."
     >
+      <RoleGuard allowedRoles={['administrator', 'underwriter', 'claims_officer', 'finance_officer']}>
       <div className="space-y-6">
         {(user?.role === 'administrator' || user?.role === 'finance_officer') && (
           <section className="card overflow-hidden">
@@ -137,6 +139,7 @@ export default function AdminPage() {
           </div>
         </section>
       </div>
+      </RoleGuard>
     </AppShell>
   );
 }

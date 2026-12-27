@@ -1,13 +1,27 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { apiFetch, clearStoredSession, getStoredSession, setStoredSession, type SessionUser } from './api';
+import {
+  apiFetch,
+  clearAccessSession,
+  getCsrfToken,
+  getDashboardRouteForRole,
+  refreshSessionViaCookie,
+  setAccessSession,
+  type SessionUser,
+} from './api';
+
+export interface LoginResult {
+  user: SessionUser;
+  redirectTo: string;
+}
 
 interface AuthContextValue {
   user: SessionUser | null;
   ready: boolean;
-  login: (email: string, password: string) => Promise<SessionUser>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<LoginResult>;
   logout: () => Promise<void>;
+  setAuthenticatedSession: (user: SessionUser, accessToken: string, csrfToken?: string | null) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -17,32 +31,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const s = getStoredSession();
-    setUser(s.user);
-    setReady(true);
+    let active = true;
+    // Restore session silently via HttpOnly refresh cookie + CSRF double-submit header
+    refreshSessionViaCookie()
+      .then((refreshed) => {
+        if (!active) return;
+        setUser(refreshed?.user ?? null);
+      })
+      .finally(() => {
+        if (active) setReady(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const login = async (email: string, password: string): Promise<SessionUser> => {
-    const data = await apiFetch<{ user: SessionUser; accessToken: string; refreshToken: string }>('/auth/login', {
+  const setAuthenticatedSession = (nextUser: SessionUser, accessToken: string, csrfToken?: string | null) => {
+    setAccessSession(accessToken, csrfToken ?? null);
+    setUser(nextUser);
+  };
+
+  const login = async (email: string, password: string, rememberMe = false): Promise<LoginResult> => {
+    const data = await apiFetch<{
+      user: SessionUser;
+      accessToken: string;
+      csrfToken?: string;
+      redirectTo?: string;
+    }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, rememberMe }),
     });
-    setStoredSession(data.accessToken, data.refreshToken, data.user);
-    setUser(data.user);
-    return data.user;
+    setAuthenticatedSession(data.user, data.accessToken, data.csrfToken ?? null);
+    return {
+      user: data.user,
+      redirectTo: data.redirectTo || getDashboardRouteForRole(data.user.role),
+    };
   };
 
   const logout = async () => {
+    const csrf = getCsrfToken();
     try {
-      await apiFetch('/auth/logout', { method: 'POST' });
+      await apiFetch(
+        '/auth/logout',
+        {
+          method: 'POST',
+          headers: csrf ? { 'x-csrf-token': csrf } : undefined,
+        },
+        false
+      );
     } catch {
-      // ignore if token already expired
+      // ignore if session already revoked/expired
     }
-    clearStoredSession();
+    clearAccessSession();
     setUser(null);
   };
 
-  return <AuthContext.Provider value={{ user, ready, login, logout }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, ready, login, logout, setAuthenticatedSession }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {

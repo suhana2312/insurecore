@@ -25,7 +25,18 @@ export const config = {
   jwtAccessSecret: env('JWT_ACCESS_SECRET', isProdLike ? '' : 'insurecore-dev-access-secret-min-32-chars-only'),
   jwtRefreshSecret: env('JWT_REFRESH_SECRET', isProdLike ? '' : 'insurecore-dev-refresh-secret-min-32-chars-only'),
   jwtAccessTtlSeconds: Number(env('JWT_ACCESS_TTL_SECONDS', '900')),
-  jwtRefreshTtlSeconds: Number(env('JWT_REFRESH_TTL_SECONDS', '604800')),
+  jwtRefreshTtlSeconds: Number(env('JWT_REFRESH_TTL_SECONDS', '86400')),
+  jwtRefreshRememberTtlSeconds: Number(env('JWT_REFRESH_REMEMBER_TTL_SECONDS', '2592000')), // 30 days
+  passwordResetTtlMinutes: Number(env('PASSWORD_RESET_TTL_MINUTES', '30')),
+  maxFailedLoginAttempts: Number(env('MAX_FAILED_LOGIN_ATTEMPTS', '5')),
+  accountLockoutMinutes: Number(env('ACCOUNT_LOCKOUT_MINUTES', '15')),
+  authRateLimitWindowMs: Number(env('AUTH_RATE_LIMIT_WINDOW_MS', '900000')), // 15 min
+  authRateLimitMax: Number(env('AUTH_RATE_LIMIT_MAX', '20')),
+  cookieSecure: env('COOKIE_SECURE', isProdLike ? 'true' : 'false') === 'true',
+  cookieSameSite: (env('COOKIE_SAME_SITE', 'lax') as 'lax' | 'strict' | 'none'),
+  webAppUrl: env('WEB_APP_URL', 'http://localhost:3000'),
+  csrfCookieName: 'insurecore_csrf',
+  refreshCookieName: 'insurecore_refresh',
 
   ratingServiceUrl: env('RATING_SERVICE_URL', 'http://localhost:8000'),
   internalServiceToken: env('INTERNAL_SERVICE_TOKEN', ''),
