@@ -1,5 +1,6 @@
 # Render Blueprint for InsureCore (Project 12)
-# Deploys PostgreSQL, FastAPI Rating/Analytics, Express Core API, and Next.js Frontend
+# Fits within Render's 25-resource limit (3 web services using embedded PostgreSQL 16 via PGlite).
+# For persistent managed PostgreSQL, attach a Postgres instance via DATABASE_URL.
 services:
   - type: web
     name: insurecore-rating
@@ -30,9 +31,7 @@ services:
       - key: API_PORT
         value: "10000"
       - key: DATABASE_URL
-        fromDatabase:
-          name: insurecore-db
-          property: connectionString
+        value: pglite://./data/insurecore-pg
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
@@ -73,9 +72,3 @@ services:
         value: production
       - key: NEXT_PUBLIC_API_BASE_URL
         value: https://insurecore-api.onrender.com/api/v1
-
-databases:
-  - name: insurecore-db
-    plan: free
-    databaseName: insurecore
-    user: insurecore_app
