@@ -3,6 +3,19 @@
 > **Project 12 | Full Implementation of All 15 Mandatory Assessments**  
 > All customer, policy, claim, medical, KYC, and payment data in this repository are **synthetic** for educational evaluation only.
 
+## Live Demo Links
+
+| Service | Live URL |
+|---|---|
+| **Web Application (Login Portal)** | https://insurecore-web-k45f.onrender.com/login |
+| **Express Core API (Swagger Docs)** | https://insurecore-api-k45f.onrender.com/docs |
+| **Express API Health / Readiness** | https://insurecore-api-k45f.onrender.com/ready |
+| **FastAPI Rating & Analytics (Swagger Docs)** | https://insurecore-rating-k45f.onrender.com/docs |
+| **FastAPI Health Check** | https://insurecore-rating-k45f.onrender.com/health |
+| **GitHub Repository** | https://github.com/suhana2312/insurecore |
+
+*(Note: Free-tier Render services may take ~30–60s to wake on first request after inactivity, and use embedded PostgreSQL 16 via PGlite so sample data resets on container restart.)*
+
 ## Architecture Overview
 
 | Layer | Technology | Path | Port |
