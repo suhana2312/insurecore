@@ -720,3 +720,112 @@ authRouter.get(
     });
   })
 );
+
+const DEMO_ROLE_DIRECTORY: ReadonlyArray<{ role: UserRole; label: string; email: string }> = [
+  { role: 'policyholder', label: 'Policyholder', email: 'alice@insurecore.test' },
+  { role: 'insurance_agent', label: 'Insurance Agent', email: 'agent@insurecore.test' },
+  { role: 'underwriter', label: 'Underwriter', email: 'underwriter@insurecore.test' },
+  { role: 'claims_officer', label: 'Claims Officer', email: 'claims@insurecore.test' },
+  { role: 'finance_officer', label: 'Finance Officer', email: 'finance@insurecore.test' },
+  { role: 'administrator', label: 'Administrator', email: 'admin@insurecore.test' },
+];
+
+const demoLoginSchema = z.object({
+  role: z.enum([
+    'policyholder',
+    'insurance_agent',
+    'underwriter',
+    'claims_officer',
+    'finance_officer',
+    'administrator',
+  ]),
+});
+
+// Public synthetic demo-account list (only active when ENABLE_DEMO_LOGIN=true)
+authRouter.get(
+  '/demo-accounts',
+  asyncHandler(async (_req, res) => {
+    const enabled = process.env.ENABLE_DEMO_LOGIN
+      ? process.env.ENABLE_DEMO_LOGIN === 'true'
+      : config.enableDemoLogin;
+    if (!enabled) {
+      res.json({ enabled: false, accounts: [] });
+      return;
+    }
+    res.json({
+      enabled: true,
+      sandbox: true,
+      accounts: DEMO_ROLE_DIRECTORY.map((a) => ({
+        ...a,
+        redirectTo: getDashboardRouteForRole(a.role),
+      })),
+    });
+  })
+);
+
+// Backend-controlled one-click synthetic demo sign-in (issues real JWT + HttpOnly cookie + CSRF + audit log)
+// Disabled immediately in strict production by setting ENABLE_DEMO_LOGIN=false.
+authRouter.post(
+  '/demo-login',
+  loginLimiter,
+  asyncHandler(async (req, res) => {
+    const enabled = process.env.ENABLE_DEMO_LOGIN
+      ? process.env.ENABLE_DEMO_LOGIN === 'true'
+      : config.enableDemoLogin;
+    if (!enabled) {
+      throw forbidden('Demo login is disabled in this environment', 'DEMO_LOGIN_DISABLED');
+    }
+
+    const { role } = demoLoginSchema.parse(req.body);
+    const target = DEMO_ROLE_DIRECTORY.find((a) => a.role === role);
+    if (!target) {
+      throw badRequest('Unknown demo role');
+    }
+
+    const db = await getDb();
+    const result = await db.query<{
+      id: string;
+      email: string;
+      full_name: string;
+      role: UserRole;
+      is_active: boolean;
+    }>('SELECT id, email, full_name, role, is_active FROM users WHERE LOWER(email) = LOWER($1)', [target.email]);
+
+    const user = result.rows[0];
+    if (!user || !user.is_active) {
+      throw unauthorized('Demo account is not available', 'DEMO_ACCOUNT_MISSING');
+    }
+
+    const session = await issueSession(
+      user.id,
+      user.email,
+      user.full_name,
+      user.role,
+      false,
+      req.ip,
+      req.header('user-agent')
+    );
+    const csrfToken = setSessionCookies(res, session.refreshToken, session.refreshTtlSec);
+
+    await recordAudit(db, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      requestId: req.requestId,
+      action: 'USER_DEMO_LOGIN',
+      entityType: 'user',
+      entityId: user.id,
+      ipAddress: req.ip,
+      metadata: { sandbox: true },
+    });
+
+    res.json({
+      user: { id: user.id, email: user.email, fullName: user.full_name, role: user.role },
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      csrfToken,
+      sandbox: true,
+      expiresIn: session.expiresIn,
+      redirectTo: getDashboardRouteForRole(user.role),
+    });
+  })
+);

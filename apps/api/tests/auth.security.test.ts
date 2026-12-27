@@ -300,4 +300,29 @@ describe('InsureCore Authentication, RBAC, Password Reset & Brute-Force Security
       else process.env.AUTH_RATE_LIMIT_MAX = prevMax;
     }
   });
+
+  it('12. One-click demo login issues real session when enabled and fails closed (403) when disabled', async () => {
+    const prev = process.env.ENABLE_DEMO_LOGIN;
+    try {
+      process.env.ENABLE_DEMO_LOGIN = 'true';
+      const list = await request(app).get('/api/v1/auth/demo-accounts');
+      expect(list.status).toBe(200);
+      expect(list.body.enabled).toBe(true);
+      expect(list.body.accounts).toHaveLength(6);
+
+      const demo = await request(app).post('/api/v1/auth/demo-login').send({ role: 'claims_officer' });
+      expect(demo.status).toBe(200);
+      expect(demo.body.user.role).toBe('claims_officer');
+      expect(demo.body.redirectTo).toBe('/claims');
+      expect(demo.body.accessToken).toBeTruthy();
+
+      process.env.ENABLE_DEMO_LOGIN = 'false';
+      const blocked = await request(app).post('/api/v1/auth/demo-login').send({ role: 'administrator' });
+      expect(blocked.status).toBe(403);
+      expect(blocked.body.error.code).toBe('DEMO_LOGIN_DISABLED');
+    } finally {
+      if (prev === undefined) delete process.env.ENABLE_DEMO_LOGIN;
+      else process.env.ENABLE_DEMO_LOGIN = prev;
+    }
+  });
 });

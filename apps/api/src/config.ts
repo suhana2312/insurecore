@@ -35,6 +35,7 @@ export const config = {
   cookieSecure: env('COOKIE_SECURE', isProdLike ? 'true' : 'false') === 'true',
   cookieSameSite: (env('COOKIE_SAME_SITE', 'lax') as 'lax' | 'strict' | 'none'),
   webAppUrl: env('WEB_APP_URL', 'http://localhost:3000'),
+  enableDemoLogin: env('ENABLE_DEMO_LOGIN', 'true') === 'true',
   csrfCookieName: 'insurecore_csrf',
   refreshCookieName: 'insurecore_refresh',
 

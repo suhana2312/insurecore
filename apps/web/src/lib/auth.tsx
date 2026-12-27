@@ -20,6 +20,7 @@ interface AuthContextValue {
   user: SessionUser | null;
   ready: boolean;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<LoginResult>;
+  demoLogin: (role: SessionUser['role']) => Promise<LoginResult>;
   logout: () => Promise<void>;
   setAuthenticatedSession: (user: SessionUser, accessToken: string, csrfToken?: string | null) => void;
 }
@@ -68,6 +69,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  const demoLogin = async (role: SessionUser['role']): Promise<LoginResult> => {
+    const data = await apiFetch<{
+      user: SessionUser;
+      accessToken: string;
+      csrfToken?: string;
+      redirectTo?: string;
+    }>('/auth/demo-login', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    });
+    setAuthenticatedSession(data.user, data.accessToken, data.csrfToken ?? null);
+    return {
+      user: data.user,
+      redirectTo: data.redirectTo || getDashboardRouteForRole(data.user.role),
+    };
+  };
+
   const logout = async () => {
     const csrf = getCsrfToken();
     try {
@@ -87,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, logout, setAuthenticatedSession }}>
+    <AuthContext.Provider value={{ user, ready, login, demoLogin, logout, setAuthenticatedSession }}>
       {children}
     </AuthContext.Provider>
   );

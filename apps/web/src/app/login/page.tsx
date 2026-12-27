@@ -15,7 +15,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { z } from 'zod';
-import { ApiError } from '@/lib/api';
+import { ApiError, type UserRole } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 const loginSchema = z.object({
@@ -24,18 +24,18 @@ const loginSchema = z.object({
   rememberMe: z.boolean(),
 });
 
-// Email-only directory for cohort evaluators (NO passwords hardcoded in client code)
-const COHORT_ROLE_EMAILS = [
-  { role: 'Policyholder', email: 'alice@insurecore.test' },
-  { role: 'Insurance Agent', email: 'agent@insurecore.test' },
-  { role: 'Underwriter', email: 'underwriter@insurecore.test' },
-  { role: 'Claims Officer', email: 'claims@insurecore.test' },
-  { role: 'Finance Officer', email: 'finance@insurecore.test' },
-  { role: 'Administrator', email: 'admin@insurecore.test' },
+// One-click synthetic sandbox roles (calls backend /auth/demo-login — zero hardcoded passwords in client code)
+const DEMO_ROLE_CARDS: Array<{ role: UserRole; label: string; email: string }> = [
+  { role: 'policyholder', label: 'Policyholder', email: 'alice@insurecore.test' },
+  { role: 'insurance_agent', label: 'Insurance Agent', email: 'agent@insurecore.test' },
+  { role: 'underwriter', label: 'Underwriter', email: 'underwriter@insurecore.test' },
+  { role: 'claims_officer', label: 'Claims Officer', email: 'claims@insurecore.test' },
+  { role: 'finance_officer', label: 'Finance Officer', email: 'finance@insurecore.test' },
+  { role: 'administrator', label: 'Administrator', email: 'admin@insurecore.test' },
 ];
 
 export default function LoginPage() {
-  const { user, ready, login } = useAuth();
+  const { user, ready, login, demoLogin } = useAuth();
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -46,6 +46,23 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [demoLoadingRole, setDemoLoadingRole] = useState<UserRole | null>(null);
+
+  const handleDemoSignIn = async (role: UserRole, label: string) => {
+    setError(null);
+    setSuccess(null);
+    setFieldErrors({});
+    setDemoLoadingRole(role);
+    try {
+      const result = await demoLogin(role);
+      setSuccess(`Signed in as demo ${label}. Redirecting to your dashboard…`);
+      router.replace(result.redirectTo);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Demo sign-in failed for ${label}.`);
+    } finally {
+      setDemoLoadingRole(null);
+    }
+  };
 
   // Redirect authenticated users to their role-specific dashboard
   useEffect(() => {
@@ -308,34 +325,35 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Email-only role helper directory (no hardcoded credentials) */}
+          {/* One-click backend-controlled sandbox demo login (zero hardcoded passwords) */}
           <div className="mt-7 border-t border-slate-200 pt-5">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Synthetic Role Directory (fills email only)
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                One-Click Demo Access (All 6 Roles)
               </p>
-              <span className="text-[11px] text-slate-400">See README for seed password</span>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                Sandbox Instant Sign-In
+              </span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {COHORT_ROLE_EMAILS.map((acct) => (
-                <button
-                  key={acct.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acct.email);
-                    setFieldErrors((p) => ({ ...p, email: undefined }));
-                    setError(null);
-                  }}
-                  className={`rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition ${
-                    email === acct.email
-                      ? 'border-brand-600 bg-brand-50 text-brand-800'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
-                  }`}
-                >
-                  <div className="font-semibold">{acct.role}</div>
-                  <div className="truncate text-[10px] text-slate-500">{acct.email}</div>
-                </button>
-              ))}
+              {DEMO_ROLE_CARDS.map((acct) => {
+                const isBusy = demoLoadingRole === acct.role;
+                return (
+                  <button
+                    key={acct.role}
+                    type="button"
+                    disabled={loading || demoLoadingRole !== null}
+                    onClick={() => handleDemoSignIn(acct.role, acct.label)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs font-medium text-slate-800 transition hover:border-brand-600 hover:bg-brand-50 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60"
+                  >
+                    <div className="flex items-center justify-between gap-1 font-semibold">
+                      <span>{acct.label}</span>
+                      {isBusy && <Loader2 className="h-3 w-3 animate-spin text-brand-700" />}
+                    </div>
+                    <div className="truncate text-[10px] text-slate-500">{acct.email}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
