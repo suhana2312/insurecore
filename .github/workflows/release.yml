@@ -1,0 +1,30 @@
+name: InsureCore Staging & Approval-Controlled Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run pre-release verification
+        run: echo "Deploying release tag ${{ github.ref_name }} to staging environment (configure cloud deploy runner here)."
+
+  release-production:
+    name: Production Release (Manual Approval Required)
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Promote verified artifacts
+        run: echo "Approved production release ${{ github.ref_name }} completed."

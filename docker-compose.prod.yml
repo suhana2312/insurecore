@@ -1,0 +1,48 @@
+# Production overlay (Assessment 14: HTTPS via Caddy, restricted internal DB, no public ports on API/DB)
+services:
+  postgres:
+    ports: []
+    networks:
+      - internal
+
+  redis:
+    ports: []
+    networks:
+      - internal
+
+  api:
+    ports: []
+    env_file:
+      - .env.prod
+    environment:
+      APP_ENV: production
+      NODE_ENV: production
+      ALLOW_LOCAL_RATING_FALLBACK: "false"
+    networks:
+      - internal
+      - edge
+
+  web:
+    ports: []
+    networks:
+      - edge
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+
+volumes:
+  caddy_data:
+  caddy_config:

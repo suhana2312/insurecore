@@ -1,0 +1,17 @@
+# Staging overlay — reproducible configuration without committed secrets
+services:
+  api:
+    env_file:
+      - .env.staging
+    environment:
+      APP_ENV: staging
+      NODE_ENV: production
+      ALLOW_LOCAL_RATING_FALLBACK: "false"
+  document-worker:
+    env_file:
+      - .env.staging
+  rating-analytics:
+    env_file:
+      - .env.staging
+    environment:
+      APP_ENV: staging

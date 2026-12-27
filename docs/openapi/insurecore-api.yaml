@@ -1,0 +1,290 @@
+openapi: 3.1.0
+info:
+  title: InsureCore Core Business API
+  version: 1.0.0
+  description: |
+    REST API contract for InsureCore covering authentication, products, quotes, underwriting,
+    policy issuance, endorsements, renewals, claims, evidence documents, assessments, appeals,
+    idempotent settlements, HMAC-verified webhooks, and immutable audit trail.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development server
+  - url: https://insurecore.example.com/api/v1
+    description: Production HTTPS endpoint
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string }
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new policyholder account
+      responses:
+        "201": { description: Account created with access & refresh tokens }
+        "409": { description: Email already exists }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate user and issue JWT + revocable refresh token
+      responses:
+        "200": { description: Authenticated session }
+        "401": { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token (revokes family on replay/reuse)
+      responses:
+        "200": { description: Rotated tokens }
+        "401": { description: Invalid, expired, or reused token }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Revoke all active refresh tokens for current user
+      responses:
+        "200": { description: Logged out }
+  /products:
+    get:
+      tags: [Products]
+      summary: List active insurance products and coverage plans
+      responses:
+        "200": { description: Product catalog with plans }
+  /quotes:
+    get:
+      tags: [Quotes]
+      security: [{ bearerAuth: [] }]
+      summary: List quotes scoped by role
+      responses:
+        "200": { description: Paginated quotes }
+    post:
+      tags: [Quotes]
+      security: [{ bearerAuth: [] }]
+      summary: Rate and create a quote via FastAPI Decimal engine
+      responses:
+        "201": { description: Created quote }
+  /quotes/{id}/decision:
+    post:
+      tags: [Quotes]
+      security: [{ bearerAuth: [] }]
+      summary: Underwriter approve or reject quote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Decision recorded }
+  /quotes/{id}/convert-to-policy:
+    post:
+      tags: [Quotes]
+      security: [{ bearerAuth: [] }]
+      summary: Transactionally issue active policy from approved quote
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Policy issued }
+        "409": { description: Already converted }
+  /policies:
+    get:
+      tags: [Policies]
+      security: [{ bearerAuth: [] }]
+      summary: List policies scoped by role
+      responses:
+        "200": { description: Policies }
+  /policies/{id}:
+    get:
+      tags: [Policies]
+      security: [{ bearerAuth: [] }]
+      summary: Get policy detail with coverages, endorsements, and renewals
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Policy detail }
+        "403": { description: Forbidden }
+  /policies/{id}/endorsements:
+    post:
+      tags: [Endorsements]
+      security: [{ bearerAuth: [] }]
+      summary: Request mid-term policy endorsement
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Endorsement created }
+  /policies/{id}/endorsements/{endorsementId}/apply:
+    post:
+      tags: [Endorsements]
+      security: [{ bearerAuth: [] }]
+      summary: Underwriter applies endorsement to policy transactionally
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: endorsementId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Applied }
+  /policies/{id}/renewals:
+    post:
+      tags: [Renewals]
+      security: [{ bearerAuth: [] }]
+      summary: Generate policy renewal offer
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Renewal offered }
+  /policies/{id}/renewals/{renewalId}/accept:
+    post:
+      tags: [Renewals]
+      security: [{ bearerAuth: [] }]
+      summary: Accept renewal offer and issue successor policy
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: renewalId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Renewed policy issued }
+  /claims:
+    get:
+      tags: [Claims]
+      security: [{ bearerAuth: [] }]
+      summary: List claims scoped by role
+      responses:
+        "200": { description: Claims }
+    post:
+      tags: [Claims]
+      security: [{ bearerAuth: [] }]
+      summary: Submit claim with policy window and duplicate fingerprint checks
+      responses:
+        "201": { description: Claim submitted }
+        "409": { description: Inactive policy or duplicate active claim }
+  /claims/{id}/documents:
+    post:
+      tags: [Evidence]
+      security: [{ bearerAuth: [] }]
+      summary: Upload classified evidence document (multipart/form-data)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Document uploaded and completeness recalculated }
+  /claims/{id}/documents/{docId}/signed-url:
+    get:
+      tags: [Evidence]
+      security: [{ bearerAuth: [] }]
+      summary: Issue short-lived HMAC-signed download URL (enforces document classification RBAC)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: docId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Signed URL issued }
+        "403": { description: Unauthorized document classification }
+  /claims/{id}/assess:
+    post:
+      tags: [Assessment]
+      security: [{ bearerAuth: [] }]
+      summary: Run deterministic eligibility calculation via FastAPI service
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Assessment recorded }
+  /claims/{id}/decision:
+    post:
+      tags: [Assessment]
+      security: [{ bearerAuth: [] }]
+      summary: Approve or reject claim (row-locked, single final approval invariant)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Decision recorded }
+        "409": { description: Missing evidence or already approved }
+  /claims/{id}/appeals:
+    post:
+      tags: [Appeals]
+      security: [{ bearerAuth: [] }]
+      summary: Submit formal appeal on a rejected claim
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Appeal created }
+  /claims/{id}/appeals/{appealId}/resolve:
+    post:
+      tags: [Appeals]
+      security: [{ bearerAuth: [] }]
+      summary: Overturn or uphold an open appeal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: appealId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Appeal resolved }
+  /claims/{id}/recover:
+    post:
+      tags: [Claims]
+      security: [{ bearerAuth: [] }]
+      summary: Controlled recovery from FAILED claim workflow state
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Recovered to UNDER_REVIEW }
+  /settlements:
+    get:
+      tags: [Settlement]
+      security: [{ bearerAuth: [] }]
+      summary: List settlements
+      responses:
+        "200": { description: Settlements }
+    post:
+      tags: [Settlement]
+      security: [{ bearerAuth: [] }]
+      summary: Execute idempotent payout settlement (single active/paid per claim invariant)
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string } }
+      responses:
+        "201": { description: Settlement paid }
+        "200": { description: Idempotent replay }
+        "409": { description: Duplicate settlement or not approved }
+  /webhooks/payments:
+    post:
+      tags: [Webhooks]
+      summary: HMAC-SHA256 verified payment sandbox webhook with replay guard
+      parameters:
+        - { name: x-insurecore-timestamp, in: header, required: true, schema: { type: string } }
+        - { name: x-insurecore-signature, in: header, required: true, schema: { type: string } }
+      responses:
+        "202": { description: Webhook processed }
+        "200": { description: Duplicate event deduplicated }
+        "401": { description: Invalid signature or expired timestamp }
+  /webhooks/kyc:
+    post:
+      tags: [Webhooks]
+      summary: HMAC-SHA256 verified KYC verification mock webhook
+      responses:
+        "202": { description: Processed }
+        "401": { description: Invalid signature }
+  /admin/dashboard:
+    get:
+      tags: [Admin]
+      security: [{ bearerAuth: [] }]
+      summary: Aggregated operational metrics
+      responses:
+        "200": { description: Dashboard summary }
+  /admin/analytics:
+    get:
+      tags: [Admin]
+      security: [{ bearerAuth: [] }]
+      summary: Advisory-only claims analytics proxied from FastAPI
+      responses:
+        "200": { description: Analytics summary }
+  /admin/audit-logs:
+    get:
+      tags: [Admin]
+      security: [{ bearerAuth: [] }]
+      summary: Query immutable append-only audit trail
+      responses:
+        "200": { description: Audit log entries }

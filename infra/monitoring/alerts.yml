@@ -1,0 +1,20 @@
+groups:
+  - name: insurecore_alerts
+    rules:
+      - alert: InsureCoreApiHighErrorRate
+        expr: rate(insurecore_api_requests_errors_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "InsureCore API elevated 5xx error rate"
+          runbook: "docs/INCIDENTS.md"
+
+      - alert: InsureCoreRatingServiceErrors
+        expr: rate(insurecore_rating_requests_5xx[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "InsureCore FastAPI rating/eligibility service returning 5xx"
+          runbook: "docs/INCIDENTS.md"

@@ -1,0 +1,123 @@
+# Local Docker Compose Stack for InsureCore (Assessment 09)
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: insurecore
+      POSTGRES_USER: insurecore_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-insurecore_local_dev}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insurecore_app -d insurecore"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  rating-analytics:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.rating
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - internal
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rating-analytics:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgres://insurecore_app:${POSTGRES_PASSWORD:-insurecore_local_dev}@postgres:5432/insurecore
+      REDIS_URL: redis://redis:6379
+      RATING_SERVICE_URL: http://rating-analytics:8000
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      OBJECT_STORAGE_DIR: /app/data/storage
+    volumes:
+      - docstorage:/app/data/storage
+    ports:
+      - "4000:4000"
+    networks:
+      - internal
+      - edge
+
+  document-worker:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgres://insurecore_app:${POSTGRES_PASSWORD:-insurecore_local_dev}@postgres:5432/insurecore
+      OBJECT_STORAGE_DIR: /app/data/storage
+    volumes:
+      - docstorage:/app/data/storage
+    healthcheck:
+      disable: true
+    networks:
+      - internal
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:4000/api/v1}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    networks:
+      - edge
+
+volumes:
+  pgdata:
+  redisdata:
+  docstorage:
+
+networks:
+  internal:
+    internal: true
+  edge:

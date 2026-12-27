@@ -1,0 +1,99 @@
+# InsureCore — Digital Insurance Policy, Underwriting & Claims Management Platform
+
+> **Project 12 | Full Implementation of All 15 Mandatory Assessments**  
+> All customer, policy, claim, medical, KYC, and payment data in this repository are **synthetic** for educational evaluation only.
+
+## Architecture Overview
+
+| Layer | Technology | Path | Port |
+|---|---|---|---|
+| **Frontend** | Next.js 15 App Router, React 19, TypeScript, Tailwind CSS, TanStack Query, Zod | `apps/web` | `3000` |
+| **Core API** | Node.js, Express, TypeScript, `pg` (PostgreSQL 16 + PGlite test driver), Swagger UI | `apps/api` | `4000` |
+| **Document Worker** | Async retry-safe worker with exponential backoff & DLQ | `apps/api/src/worker.ts` | — |
+| **Rating & Analytics** | Python 3, FastAPI, Pydantic v2, `Decimal` (`ROUND_HALF_UP`), pytest | `services/rating-analytics` | `8000` |
+| **Database** | PostgreSQL 16 (raw SQL migrations, triggers, partial unique indexes) | `database/migrations/` | `5432` |
+| **Cache / Queue** | Redis 7 (optional in local dev; provisioned in Docker Compose) | `docker-compose.yml` | `6379` |
+
+See detailed diagrams and design trade-offs in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the full 15-assessment checklist in [docs/ASSESSMENTS.md](docs/ASSESSMENTS.md).
+
+## Synthetic Demo Accounts (All 6 Roles)
+
+Password for all seeded accounts: **`InsureCore!2026`** (overridable via `SEED_DEMO_PASSWORD`)
+
+| Role | Email | Key Capabilities |
+|---|---|---|
+| Policyholder | `alice@insurecore.test` | Request quotes, view own policies, submit claims, upload evidence, file appeals |
+| Policyholder (isolation test) | `bob@insurecore.test` | Separate tenant (cannot view Alice's policies/claims/docs) |
+| Insurance Agent | `agent@insurecore.test` | Quote workflow, policy issuance, endorsements, renewals (no medical docs) |
+| Underwriter | `underwriter@insurecore.test` | Approve/reject quotes, apply endorsements, review risk analytics |
+| Claims Officer | `claims@insurecore.test` | Review claims, run eligibility check, access medical evidence, approve/reject/appeal |
+| Finance Officer | `finance@insurecore.test` | Execute idempotent settlements, view payments ledger |
+| Administrator | `admin@insurecore.test` | Full visibility, immutable audit trail, DLQ retries, workflow recovery |
+
+## Quick Start (Local Zero-Docker Mode)
+
+```bash
+# 1. Install Node workspaces
+npm install
+
+# 2. Configure environment (uses real PostgreSQL via PGlite if DATABASE_URL=pglite://./data/insurecore-pg)
+cp .env.example .env
+
+# 3. Start FastAPI rating & analytics service (Terminal 1)
+cd services/rating-analytics
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+
+# 4. Start Express Core API (Terminal 2 — auto-migrates & seeds in dev)
+DATABASE_URL=pglite://./data/insurecore-pg npm run dev:api
+
+# 5. Start Next.js Frontend (Terminal 3)
+npm run dev:web
+```
+
+- Web UI: `http://localhost:3000`
+- Express API Swagger Docs: `http://localhost:4000/docs`
+- FastAPI Swagger Docs: `http://localhost:8000/docs`
+- Postman Collection: [docs/postman/InsureCore.postman_collection.json](docs/postman/InsureCore.postman_collection.json)
+
+## Quick Start (Docker Compose)
+
+```bash
+docker compose up -d --build
+docker compose exec api node dist/db/migrate.js
+```
+
+For staging/production HTTPS deployment with Caddy, encrypted backups, and restore drills, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Running Automated Tests & Benchmarks
+
+```bash
+# Python FastAPI Decimal rating & advisory analytics (12 tests)
+python3 -m pytest -c services/rating-analytics/pytest.ini services/rating-analytics/tests -v
+python3 services/rating-analytics/scripts/benchmark.py
+
+# Express API integration, RBAC, concurrency, webhook & incident tests (Vitest + Supertest + PGlite)
+npm run test:api
+
+# Next.js React Testing Library tests
+npm run test:web
+
+# Typechecking & production builds
+npm run lint
+npm run build
+```
+
+## Documentation Index
+
+- [Architecture & ER / State Diagrams](docs/ARCHITECTURE.md)
+- [15-Assessment Deliverable Matrix](docs/ASSESSMENTS.md)
+- [Git Change Governance & CODEOWNERS](docs/GOVERNANCE.md)
+- [Deployment, Backups & Restore Drills](docs/DEPLOYMENT.md)
+- [Incident Simulation Playbooks](docs/INCIDENTS.md)
+- [OpenAPI 3.1 Contract](docs/openapi/insurecore-api.yaml)
+- [Postman Collection](docs/postman/InsureCore.postman_collection.json)
+
+## Known Limitations & Mocked Integrations
+
+- Payment processing, KYC verification, email/SMS notifications, and object storage default to synthetic sandbox adapters (with real HMAC-SHA256 webhook verification, SHA-256 integrity checks, and signed download URLs).
+- Production Docker Compose uses Caddy TLS and internal-only PostgreSQL/Redis networking; live cloud DNS/TLS certificates require supplying your own domain and secret manager values.

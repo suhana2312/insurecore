@@ -1,0 +1,132 @@
+{
+  "info": {
+    "name": "InsureCore API Collection",
+    "description": "Assessment 13 — Complete API contracts for quotes, policies, endorsements, renewals, claims, evidence, assessments, appeals, settlements, webhooks, and admin reporting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (Claims Officer)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\"email\":\"claims@insurecore.test\",\"password\":\"InsureCore!2026\"}" }
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/refresh",
+            "body": { "mode": "raw", "raw": "{\"refreshToken\":\"{{refreshToken}}\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products & Quotes",
+      "item": [
+        { "name": "List Products", "request": { "method": "GET", "url": "{{baseUrl}}/products" } },
+        {
+          "name": "Create Quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"insuredPartyId\":\"20000000-0000-4000-8000-000000000001\",\"productId\":\"30000000-0000-4000-8000-000000000001\",\"coveragePlanId\":\"40000000-0000-4000-8000-000000000002\",\"effectiveDate\":\"2026-12-28\",\"expiryDate\":\"2027-12-28\",\"coverageLimit\":100000,\"deductible\":500,\"insuredAge\":35,\"priorClaimsCount\":0}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Claims & Settlements",
+      "item": [
+        {
+          "name": "List Claims",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/claims"
+          }
+        },
+        {
+          "name": "Assess Claim Eligibility",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/claims/70000000-0000-4000-8000-000000000002/assess",
+            "body": { "mode": "raw", "raw": "{\"findingsSummary\":\"Verified storm roof claim evidence.\"}" }
+          }
+        },
+        {
+          "name": "Execute Idempotent Settlement",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "pm-stl-001" }
+            ],
+            "url": "{{baseUrl}}/settlements",
+            "body": { "mode": "raw", "raw": "{\"claimId\":\"70000000-0000-4000-8000-000000000002\",\"idempotencyKey\":\"pm-stl-001\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks & Admin",
+      "item": [
+        {
+          "name": "Payment Webhook (HMAC Signed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-insurecore-timestamp", "value": "1766850000" },
+              { "key": "x-insurecore-signature", "value": "sha256=COMPUTE_HMAC_SHA256" }
+            ],
+            "url": "{{baseUrl}}/webhooks/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"eventId\":\"evt-demo-001\",\"eventType\":\"payment.succeeded\",\"providerRef\":\"PREM-SBX-001\",\"amount\":1577.05,\"currency\":\"USD\"}"
+            }
+          }
+        },
+        {
+          "name": "Advisory Claims Analytics",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/admin/analytics"
+          }
+        },
+        {
+          "name": "Immutable Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/admin/audit-logs"
+          }
+        }
+      ]
+    }
+  ]
+}
