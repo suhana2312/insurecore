@@ -59,6 +59,18 @@ export function createApp() {
   }
 
   // Operational endpoints
+  app.get('/', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'insurecore-api',
+      docs: '/docs',
+      health: '/health',
+      ready: '/ready',
+      metrics: '/metrics',
+      apiBase: '/api/v1',
+    });
+  });
+
   app.get('/health', (_req, res) => {
     res.json({
       status: 'ok',

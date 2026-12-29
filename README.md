@@ -124,3 +124,6 @@ npm run build
 
 - Payment processing, KYC verification, email/SMS notifications, and object storage default to synthetic sandbox adapters (with real HMAC-SHA256 webhook verification, SHA-256 integrity checks, and signed download URLs).
 - Production Docker Compose uses Caddy TLS and internal-only PostgreSQL/Redis networking; live cloud DNS/TLS certificates require supplying your own domain and secret manager values.
+
+## Maintainer
+- **Suhana Krishna** ([@suhana2312](https://github.com/suhana2312))

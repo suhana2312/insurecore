@@ -77,6 +77,18 @@ def verify_service_token(x_service_token: str | None = Header(default=None)):
         )
 
 
+@app.get("/", tags=["Operations"])
+def root():
+    return {
+        "status": "ok",
+        "service": "insurecore-rating-analytics",
+        "version": SERVICE_VERSION,
+        "docs": "/docs",
+        "health": "/health",
+        "ready": "/ready",
+    }
+
+
 @app.get("/health", tags=["Operations"])
 def health():
     return {"status": "ok", "service": "insurecore-rating-analytics", "version": SERVICE_VERSION}

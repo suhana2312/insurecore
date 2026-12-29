@@ -1,11 +1,11 @@
 # InsureCore Change Governance (Assessment 10)
 # Rating/eligibility rules, database migrations, and security code require designated owner review.
 
-/services/rating-analytics/app/rules.py          @insurecore-actuarial @insurecore-tech-lead
-/services/rating-analytics/app/rating_engine.py  @insurecore-actuarial @insurecore-tech-lead
-/database/migrations/                            @insurecore-dba @insurecore-tech-lead
-/apps/api/src/middleware/auth.ts                 @insurecore-security @insurecore-tech-lead
-/apps/api/src/routes/settlements.ts              @insurecore-finance-eng @insurecore-security
-/apps/api/src/routes/claims.ts                   @insurecore-claims-eng @insurecore-tech-lead
-/.github/workflows/                              @insurecore-platform
-/docker-compose.prod.yml                         @insurecore-platform @insurecore-security
+/services/rating-analytics/app/rules.py          @suhana2312
+/services/rating-analytics/app/rating_engine.py  @suhana2312
+/database/migrations/                            @suhana2312
+/apps/api/src/middleware/auth.ts                 @suhana2312
+/apps/api/src/routes/settlements.ts              @suhana2312
+/apps/api/src/routes/claims.ts                   @suhana2312
+/.github/workflows/                              @suhana2312
+/docker-compose.prod.yml                         @suhana2312

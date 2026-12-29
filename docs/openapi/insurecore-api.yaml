@@ -6,6 +6,9 @@ info:
     REST API contract for InsureCore covering authentication, products, quotes, underwriting,
     policy issuance, endorsements, renewals, claims, evidence documents, assessments, appeals,
     idempotent settlements, HMAC-verified webhooks, and immutable audit trail.
+  contact:
+    name: Suhana Krishna
+    url: https://github.com/suhana2312
 servers:
   - url: http://localhost:4000/api/v1
     description: Local development server
